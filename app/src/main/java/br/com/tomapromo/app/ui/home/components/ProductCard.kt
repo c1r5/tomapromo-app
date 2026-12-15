@@ -5,21 +5,24 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,13 +33,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -48,13 +53,16 @@ import br.com.tomapromo.app.R
 import br.com.tomapromo.app.ui.home.models.ProductModel
 import br.com.tomapromo.app.ui.theme.TomapromoAppTheme
 import br.com.tomapromo.app.ui.theme.TomapromoCard
-import br.com.tomapromo.app.ui.theme.TomapromoCardOutline
 import br.com.tomapromo.app.ui.theme.TomapromoDivider
 import br.com.tomapromo.app.ui.theme.TomapromoGray
 import br.com.tomapromo.app.ui.theme.TomapromoOrange
 import br.com.tomapromo.app.ui.theme.TomapromoSurface
 import coil3.compose.AsyncImage
 
+/**
+ * Full-bleed promotion slide: the product image fills the card and the details sit
+ * on a gradient scrim at the bottom, one offer per screen.
+ */
 @Composable
 fun ProductCard(
     productModel: ProductModel,
@@ -62,40 +70,54 @@ fun ProductCard(
     initiallyCouponsExpanded: Boolean = false,
     onOfferClick: (String) -> Unit = {}
 ) {
-    var couponsVisible by remember { mutableStateOf(initiallyCouponsExpanded) }
+    var couponsVisible by rememberSaveable(productModel.productURL) {
+        mutableStateOf(initiallyCouponsExpanded)
+    }
 
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxSize(),
+        shape = RectangleShape,
         colors = CardDefaults.cardColors(
             containerColor = TomapromoCard,
             contentColor = Color.White
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-        border = BorderStroke(1.dp, TomapromoCardOutline)
+        )
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxSize().background(TomapromoSurface)) {
 
-            // Image
             AsyncImage(
                 model = productModel.imageURL,
                 contentDescription = productModel.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                    .background(TomapromoSurface)
+                modifier = Modifier.fillMaxSize()
             )
 
-            Column(modifier = Modifier.padding(16.dp)) {
+            // Keeps the overlaid text legible over bright product shots.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.35f to Color.Transparent,
+                            0.62f to TomapromoCard.copy(alpha = 0.55f),
+                            1f to TomapromoCard.copy(alpha = 0.96f)
+                        )
+                    )
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars)
+                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.Bottom
+            ) {
 
                 // Marketplace pill
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(TomapromoSurface)
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = productModel.marketplace,
@@ -107,29 +129,27 @@ fun ProductCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                // Title
                 Text(
                     text = productModel.title,
                     color = Color.White,
-                    fontSize = 16.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                // Category
                 Text(
                     text = productModel.category,
                     color = TomapromoGray,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Normal
                 )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Price + Coupons toggle
                 Row(
@@ -139,7 +159,7 @@ fun ProductCard(
                     Text(
                         text = productModel.priceText,
                         color = TomapromoOrange,
-                        fontSize = 16.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
@@ -158,17 +178,16 @@ fun ProductCard(
                     CouponList(coupons = productModel.coupons)
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Divider
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(2.dp)
+                        .height(1.dp)
                         .background(TomapromoDivider)
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Footer: postedAt + OfferButton
                 Row(
@@ -206,7 +225,7 @@ private fun CouponsToggle(
                 shape = RoundedCornerShape(50)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -237,16 +256,16 @@ private fun CouponList(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 8.dp),
+            .padding(top = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         coupons.forEach { coupon ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(TomapromoSurface)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -279,7 +298,7 @@ fun GotoOfferButton(
             containerColor = TomapromoOrange,
             contentColor = Color.White
         ),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -287,15 +306,15 @@ fun GotoOfferButton(
         ) {
             Text(
                 text = "Ver Oferta",
-                fontSize = 12.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
             )
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Icon(
                 painter = painterResource(id = R.drawable.ic_arrow_outward),
                 contentDescription = "Abrir oferta",
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(16.dp),
                 tint = Color.White
             )
         }
@@ -310,7 +329,7 @@ fun GotoOfferButtonPreview() {
     }
 }
 
-@Preview(name = "Product Card")
+@Preview(name = "Product Card", showBackground = true, device = "spec:width=411dp,height=891dp")
 @Composable
 fun ProductCardPreview() {
     TomapromoAppTheme {
@@ -320,7 +339,11 @@ fun ProductCardPreview() {
     }
 }
 
-@Preview(name = "Product Card (Cupons abertos)")
+@Preview(
+    name = "Product Card (Cupons abertos)",
+    showBackground = true,
+    device = "spec:width=411dp,height=891dp"
+)
 @Composable
 fun ProductCardCouponsPreview() {
     TomapromoAppTheme {
