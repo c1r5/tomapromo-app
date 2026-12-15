@@ -16,7 +16,9 @@ data class Offer(
     /** Deep link that resolves through the API's `/go/{id}` redirect. */
     val link: String,
     val imageUrl: String?,
-    val postedAt: Instant?
+    val postedAt: Instant?,
+    /** Coupon codes attached to the promotion; empty when the source published none. */
+    val coupons: List<String> = emptyList()
 )
 
 /**

@@ -31,6 +31,7 @@ data class PromotionDto(
     @SerialName("link") val link: String? = null,
     @SerialName("category") val category: String? = null,
     @SerialName("posted_at") val postedAt: String? = null,
+    @SerialName("coupons") val coupons: List<String> = emptyList(),
     @SerialName("image") val image: PromotionImageDto? = null
 )
 

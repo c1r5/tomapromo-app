@@ -18,7 +18,7 @@ fun Offer.toProductModel(now: Instant = Instant.now()): ProductModel = ProductMo
     priceText = formatPriceInCents(priceInCents, currency) ?: "Preço indisponível",
     postedAt = formatRelativeTime(postedAt, now),
     productURL = link,
-    coupons = emptyList()
+    coupons = coupons
 )
 
 fun List<Offer>.toProductModels(now: Instant = Instant.now()): List<ProductModel> =

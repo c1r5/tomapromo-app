@@ -16,7 +16,8 @@ fun PromotionDto.toDomain(): Offer = Offer(
     currency = currency?.takeIf { it.isNotBlank() } ?: DEFAULT_CURRENCY,
     link = link.orEmpty(),
     imageUrl = image?.url?.takeIf { it.isNotBlank() },
-    postedAt = postedAt?.toInstantOrNull()
+    postedAt = postedAt?.toInstantOrNull(),
+    coupons = coupons.map { it.trim() }.filter { it.isNotEmpty() }
 )
 
 fun PromotionsResponseDto.toDomain(): OffersPage = OffersPage(
