@@ -19,6 +19,7 @@ class HomeScreenViewModel(private val offersRepository: OffersRepository) : View
     private var nextPageJob: Job? = null
     private var currentPage = 0
     private var hasNextPage = true
+    private val loadedOfferIds = mutableSetOf<String>()
 
     init {
         loadOffers()
@@ -29,6 +30,7 @@ class HomeScreenViewModel(private val offersRepository: OffersRepository) : View
         loadJob = viewModelScope.launch {
             currentPage = 0
             hasNextPage = true
+            loadedOfferIds.clear()
             nextPageJob?.cancel()
             _uiState.value = HomeUiState.Loading
 
@@ -36,7 +38,8 @@ class HomeScreenViewModel(private val offersRepository: OffersRepository) : View
                 .onSuccess { page ->
                     currentPage = page.page
                     hasNextPage = page.hasNextPage
-                    _uiState.value = HomeUiState.Content(page.offers.toProductModels())
+                    val uniqueOffers = page.offers.filter { loadedOfferIds.add(it.id) }
+                    _uiState.value = HomeUiState.Content(uniqueOffers.toProductModels())
                 }
                 .onFailure { throwable ->
                     _uiState.value = HomeUiState.Error(throwable.toUserMessage())
@@ -54,8 +57,9 @@ class HomeScreenViewModel(private val offersRepository: OffersRepository) : View
                 .onSuccess { page ->
                     currentPage = page.page
                     hasNextPage = page.hasNextPage
+                    val newOffers = page.offers.filter { loadedOfferIds.add(it.id) }
                     _uiState.value = HomeUiState.Content(
-                        products = content.products + page.offers.toProductModels()
+                        products = content.products + newOffers.toProductModels()
                     )
                 }
         }
