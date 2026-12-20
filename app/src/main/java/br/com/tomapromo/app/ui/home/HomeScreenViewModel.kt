@@ -51,6 +51,7 @@ class HomeScreenViewModel(private val offersRepository: OffersRepository) : View
         val content = _uiState.value as? HomeUiState.Content ?: return
         if (!hasNextPage || nextPageJob?.isActive == true) return
 
+        _uiState.value = content.copy(isLoadingNextPage = true)
         nextPageJob = viewModelScope.launch {
             val nextPage = currentPage + 1
             offersRepository.getOffers(page = nextPage)
@@ -59,8 +60,12 @@ class HomeScreenViewModel(private val offersRepository: OffersRepository) : View
                     hasNextPage = page.hasNextPage
                     val newOffers = page.offers.filter { loadedOfferIds.add(it.id) }
                     _uiState.value = HomeUiState.Content(
-                        products = content.products + newOffers.toProductModels()
+                        products = content.products + newOffers.toProductModels(),
+                        isLoadingNextPage = false
                     )
+                }
+                .onFailure {
+                    _uiState.value = content.copy(isLoadingNextPage = false)
                 }
         }
     }
