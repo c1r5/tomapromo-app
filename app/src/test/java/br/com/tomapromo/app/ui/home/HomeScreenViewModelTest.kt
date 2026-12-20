@@ -82,6 +82,57 @@ class HomeScreenViewModelTest {
         assertEquals(null, contentAfterRetry.nextPageError)
     }
 
+    @Test
+    fun loadNextPage_doesNotRequestBeyondLastPage() = runTest {
+        val requestedPages = mutableListOf<Int>()
+        val viewModel = HomeScreenViewModel(LastPageOffersRepository(requestedPages))
+        runCurrent()
+
+        viewModel.loadNextPage()
+        runCurrent()
+        viewModel.loadNextPage()
+        runCurrent()
+
+        assertEquals(listOf(1, 2), requestedPages)
+        val content = viewModel.uiState.value as HomeUiState.Content
+        assertEquals(listOf("offer-1", "offer-2"), content.products.map { it.title })
+        assertEquals(false, content.isLoadingNextPage)
+    }
+
+    private class LastPageOffersRepository(private val requestedPages: MutableList<Int>) : OffersRepository {
+        override suspend fun getOffers(
+            page: Int,
+            perPage: Int,
+            query: String,
+            category: String,
+            marketplace: String,
+        ): Result<OffersPage> {
+            requestedPages += page
+            return Result.success(
+                OffersPage(
+                    offers = listOf(offer("offer-$page")),
+                    page = page,
+                    perPage = perPage,
+                    total = 2,
+                    totalPages = 2,
+                    facets = null
+                )
+            )
+        }
+
+        private fun offer(id: String) = Offer(
+            id = id,
+            title = id,
+            marketplace = "Loja",
+            category = "Categoria",
+            priceInCents = 1000,
+            currency = "BRL",
+            link = "https://example.com/$id",
+            imageUrl = null,
+            postedAt = Instant.EPOCH
+        )
+    }
+
     private inner class ControlledOffersRepository : OffersRepository {
         val requestedPages = mutableListOf<Int>()
         val pageTwo = mutableListOf<CompletableDeferred<Result<OffersPage>>>()
