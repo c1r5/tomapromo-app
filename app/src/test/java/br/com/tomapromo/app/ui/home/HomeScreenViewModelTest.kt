@@ -57,12 +57,19 @@ class HomeScreenViewModelTest {
         viewModel.loadNextPage()
         viewModel.loadNextPage()
         runCurrent()
-        repository.pageTwo.complete(Result.success(repository.page(2, listOf(offer("shared"), offer("second")))))
+
+        val loadingContent = viewModel.uiState.value as HomeUiState.Content
+        assertEquals(listOf("shared"), loadingContent.products.map { it.title })
+        assertEquals(true, loadingContent.isLoadingNextPage)
+
+        repository.pageTwo.complete(Result.failure(IllegalStateException("network error")))
         runCurrent()
 
+        val contentAfterFailure = viewModel.uiState.value as HomeUiState.Content
+        assertEquals(listOf("shared"), contentAfterFailure.products.map { it.title })
+        assertEquals(false, contentAfterFailure.isLoadingNextPage)
+
         assertEquals(listOf(1, 2), repository.requestedPages)
-        val content = viewModel.uiState.value as HomeUiState.Content
-        assertEquals(listOf("shared", "second"), content.products.map { it.title })
     }
 
     private inner class ControlledOffersRepository : OffersRepository {

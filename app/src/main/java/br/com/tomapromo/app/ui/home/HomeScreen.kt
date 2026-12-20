@@ -71,6 +71,7 @@ fun HomeScreenContent(
             is HomeUiState.Error -> ErrorState(message = uiState.message, onRetry = onRetry)
             is HomeUiState.Content -> ProductContainer(
                 products = uiState.products,
+                isLoadingNextPage = uiState.isLoadingNextPage,
                 onProductClick = onProductClick,
                 onLoadNextPage = onLoadNextPage
             )
@@ -81,6 +82,7 @@ fun HomeScreenContent(
 @Composable
 private fun ProductContainer(
     products: List<ProductModel>,
+    isLoadingNextPage: Boolean,
     onProductClick: (ProductModel) -> Unit,
     onLoadNextPage: () -> Unit
 ) {
@@ -92,7 +94,9 @@ private fun ProductContainer(
         return
     }
 
-    val pagerState = rememberPagerState { products.size }
+    val pagerState = rememberPagerState {
+        products.size + if (isLoadingNextPage) 1 else 0
+    }
 
     LaunchedEffect(pagerState.currentPage, products.size) {
         if (pagerState.currentPage >= products.lastIndex - 2) {
@@ -108,11 +112,15 @@ private fun ProductContainer(
             pagerSnapDistance = PagerSnapDistance.atMost(1)
         )
     ) { page ->
-        ProductCard(
-            productModel = products[page],
-            modifier = Modifier.fillMaxSize(),
-            onOfferClick = { onProductClick(products[page]) }
-        )
+        if (page < products.size) {
+            ProductCard(
+                productModel = products[page],
+                modifier = Modifier.fillMaxSize(),
+                onOfferClick = { onProductClick(products[page]) }
+            )
+        } else {
+            LoadingState()
+        }
     }
 }
 
