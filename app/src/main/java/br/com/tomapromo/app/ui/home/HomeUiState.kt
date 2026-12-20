@@ -8,7 +8,8 @@ sealed interface HomeUiState {
 
     data class Content(
         val products: List<ProductModel>,
-        val isLoadingNextPage: Boolean = false
+        val isLoadingNextPage: Boolean = false,
+        val nextPageError: String? = null
     ) : HomeUiState
 
     data class Error(val message: String) : HomeUiState
