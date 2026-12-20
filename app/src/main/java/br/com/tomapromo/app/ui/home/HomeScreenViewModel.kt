@@ -1,16 +1,25 @@
 package br.com.tomapromo.app.ui.home
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.tomapromo.app.data.repositories.OffersRepository
 import br.com.tomapromo.app.data.sources.DataException
 import br.com.tomapromo.app.data.sources.OffersApi
+import br.com.tomapromo.app.ui.home.models.ProductModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class HomeScreenViewModel(private val offersRepository: OffersRepository) : ViewModel() {
+class HomeScreenViewModel(
+    private val offersRepository: OffersRepository,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
+) : ViewModel() {
+
+    companion object {
+        private const val CURRENT_PAGER_PAGE = "currentPagerPage"
+    }
 
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState = _uiState.asStateFlow()
@@ -20,9 +29,15 @@ class HomeScreenViewModel(private val offersRepository: OffersRepository) : View
     private var currentPage = 0
     private var hasNextPage = true
     private val loadedOfferIds = mutableSetOf<String>()
+    private val savedPagerPage = savedStateHandle.getStateFlow(CURRENT_PAGER_PAGE, 0)
+    val currentPagerPage = savedPagerPage
 
     init {
         loadOffers()
+    }
+
+    fun setCurrentPagerPage(page: Int) {
+        savedStateHandle[CURRENT_PAGER_PAGE] = page.coerceAtLeast(0)
     }
 
     fun loadOffers() {
@@ -34,16 +49,31 @@ class HomeScreenViewModel(private val offersRepository: OffersRepository) : View
             nextPageJob?.cancel()
             _uiState.value = HomeUiState.Loading
 
-            offersRepository.getOffers(page = OffersApi.FIRST_PAGE)
-                .onSuccess { page ->
-                    currentPage = page.page
-                    hasNextPage = page.hasNextPage
-                    val uniqueOffers = page.offers.filter { loadedOfferIds.add(it.id) }
-                    _uiState.value = HomeUiState.Content(uniqueOffers.toProductModels())
-                }
-                .onFailure { throwable ->
-                    _uiState.value = HomeUiState.Error(throwable.toUserMessage())
-                }
+            var requestedPage = OffersApi.FIRST_PAGE
+            var products = emptyList<ProductModel>()
+            val targetIndex = savedPagerPage.value
+            do {
+                offersRepository.getOffers(page = requestedPage)
+                    .onSuccess { page ->
+                        currentPage = page.page
+                        hasNextPage = page.hasNextPage
+                        val uniqueOffers = page.offers.filter { loadedOfferIds.add(it.id) }
+                        products = products + uniqueOffers.toProductModels()
+                        requestedPage = page.page + 1
+                    }
+                    .onFailure { throwable ->
+                        _uiState.value = if (products.isEmpty()) {
+                            HomeUiState.Error(throwable.toUserMessage())
+                        } else {
+                            HomeUiState.Content(products = products)
+                        }
+                        return@launch
+                    }
+            } while (hasNextPage && products.lastIndex < targetIndex)
+
+            val restoredIndex = targetIndex.coerceAtMost(products.lastIndex.coerceAtLeast(0))
+            if (restoredIndex != targetIndex) setCurrentPagerPage(restoredIndex)
+            _uiState.value = HomeUiState.Content(products)
         }
     }
 

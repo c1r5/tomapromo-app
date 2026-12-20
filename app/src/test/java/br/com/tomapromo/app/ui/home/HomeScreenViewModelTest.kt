@@ -1,6 +1,7 @@
 package br.com.tomapromo.app.ui.home
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
+import androidx.lifecycle.SavedStateHandle
 import br.com.tomapromo.app.data.models.Offer
 import br.com.tomapromo.app.data.models.OffersPage
 import br.com.tomapromo.app.data.repositories.OffersRepository
@@ -19,6 +20,18 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
+
+private fun offer(id: String) = Offer(
+    id = id,
+    title = id,
+    marketplace = "Loja",
+    category = "Categoria",
+    priceInCents = 1000,
+    currency = "BRL",
+    link = "https://example.com/$id",
+    imageUrl = null,
+    postedAt = Instant.EPOCH
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeScreenViewModelTest {
@@ -99,6 +112,77 @@ class HomeScreenViewModelTest {
         assertEquals(false, content.isLoadingNextPage)
     }
 
+    @Test
+    fun restoreCurrentPage_reloadsOffersUntilSavedIndexIsAvailable() = runTest {
+        val requestedPages = mutableListOf<Int>()
+        val repository = PagedOffersRepository(requestedPages)
+        val savedStateHandle = SavedStateHandle()
+        val firstViewModel = HomeScreenViewModel(repository, savedStateHandle)
+        runCurrent()
+        firstViewModel.setCurrentPagerPage(25)
+
+        val restoredViewModel = HomeScreenViewModel(
+            repository,
+            SavedStateHandle(mapOf("currentPagerPage" to savedStateHandle.get<Int>("currentPagerPage")))
+        )
+        runCurrent()
+
+        assertEquals(listOf(1, 1, 2), requestedPages)
+        val content = restoredViewModel.uiState.value as HomeUiState.Content
+        assertEquals(40, content.products.size)
+        assertEquals(25, restoredViewModel.currentPagerPage.value)
+
+        val shortCatalogState = SavedStateHandle(mapOf("currentPagerPage" to 80))
+        val shortCatalogViewModel = HomeScreenViewModel(ShortCatalogRepository(), shortCatalogState)
+        runCurrent()
+        val shortCatalogContent = shortCatalogViewModel.uiState.value as HomeUiState.Content
+        assertEquals(9, shortCatalogViewModel.currentPagerPage.value)
+        assertEquals(10, shortCatalogContent.products.size)
+    }
+
+    private class ShortCatalogRepository : OffersRepository {
+        override suspend fun getOffers(
+            page: Int,
+            perPage: Int,
+            query: String,
+            category: String,
+            marketplace: String,
+        ): Result<OffersPage> = Result.success(
+            OffersPage(
+                offers = (0 until 10).map { index -> offer("short-$index") },
+                page = 1,
+                perPage = 20,
+                total = 10,
+                totalPages = 1,
+                facets = null
+            )
+        )
+    }
+
+    private class PagedOffersRepository(private val requestedPages: MutableList<Int>) : OffersRepository {
+        override suspend fun getOffers(
+            page: Int,
+            perPage: Int,
+            query: String,
+            category: String,
+            marketplace: String,
+        ): Result<OffersPage> {
+            requestedPages += page
+            val offers = (0 until perPage).map { index -> offer("offer-${(page - 1) * perPage + index}") }
+            return Result.success(
+                OffersPage(
+                    offers = offers,
+                    page = page,
+                    perPage = perPage,
+                    total = 40,
+                    totalPages = 2,
+                    facets = null
+                )
+            )
+        }
+
+    }
+
     private class LastPageOffersRepository(private val requestedPages: MutableList<Int>) : OffersRepository {
         override suspend fun getOffers(
             page: Int,
@@ -120,17 +204,6 @@ class HomeScreenViewModelTest {
             )
         }
 
-        private fun offer(id: String) = Offer(
-            id = id,
-            title = id,
-            marketplace = "Loja",
-            category = "Categoria",
-            priceInCents = 1000,
-            currency = "BRL",
-            link = "https://example.com/$id",
-            imageUrl = null,
-            postedAt = Instant.EPOCH
-        )
     }
 
     private inner class ControlledOffersRepository : OffersRepository {
@@ -161,18 +234,6 @@ class HomeScreenViewModelTest {
             facets = null
         )
     }
-
-    private fun offer(id: String) = Offer(
-        id = id,
-        title = id,
-        marketplace = "Loja",
-        category = "Categoria",
-        priceInCents = 1000,
-        currency = "BRL",
-        link = "https://example.com/$id",
-        imageUrl = null,
-        postedAt = Instant.EPOCH
-    )
 
     private class FakeOffersRepository(private val requestedPages: MutableList<Int>) : OffersRepository {
         override suspend fun getOffers(

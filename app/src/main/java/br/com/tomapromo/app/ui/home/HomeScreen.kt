@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,6 +36,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.tomapromo.app.ui.home.components.ProductCard
 import br.com.tomapromo.app.ui.home.models.ProductModel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
 import br.com.tomapromo.app.ui.theme.TomapromoAppTheme
 import br.com.tomapromo.app.ui.theme.TomapromoBlack
 import br.com.tomapromo.app.ui.theme.TomapromoGray
@@ -44,13 +47,16 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun HomeScreen(vm: HomeScreenViewModel = koinViewModel()) {
     val uiState by vm.uiState.collectAsStateWithLifecycle()
+    val currentPagerPage by vm.currentPagerPage.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     HomeScreenContent(
         uiState = uiState,
         onProductClick = { product -> context.openOffer(product.productURL) },
         onRetry = vm::loadOffers,
-        onLoadNextPage = vm::loadNextPage
+        onLoadNextPage = vm::loadNextPage,
+        initialPage = currentPagerPage,
+        onPageChanged = vm::setCurrentPagerPage
     )
 }
 
@@ -59,7 +65,9 @@ fun HomeScreenContent(
     uiState: HomeUiState,
     onProductClick: (ProductModel) -> Unit = {},
     onRetry: () -> Unit = {},
-    onLoadNextPage: () -> Unit = {}
+    onLoadNextPage: () -> Unit = {},
+    initialPage: Int = 0,
+    onPageChanged: (Int) -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -73,6 +81,8 @@ fun HomeScreenContent(
                 products = uiState.products,
                 isLoadingNextPage = uiState.isLoadingNextPage,
                 nextPageError = uiState.nextPageError,
+                initialPage = initialPage,
+                onPageChanged = onPageChanged,
                 onProductClick = onProductClick,
                 onLoadNextPage = onLoadNextPage
             )
@@ -85,6 +95,8 @@ private fun ProductContainer(
     products: List<ProductModel>,
     isLoadingNextPage: Boolean,
     nextPageError: String?,
+    initialPage: Int,
+    onPageChanged: (Int) -> Unit,
     onProductClick: (ProductModel) -> Unit,
     onLoadNextPage: () -> Unit
 ) {
@@ -96,8 +108,16 @@ private fun ProductContainer(
         return
     }
 
-    val pagerState = rememberPagerState {
+    val pagerState = rememberPagerState(
+        initialPage = initialPage.coerceIn(0, products.lastIndex)
+    ) {
         products.size + if (isLoadingNextPage || nextPageError != null) 1 else 0
+    }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .collectLatest(onPageChanged)
     }
 
     LaunchedEffect(pagerState.currentPage, products.size) {
