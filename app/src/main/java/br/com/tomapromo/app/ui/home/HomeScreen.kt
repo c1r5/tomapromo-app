@@ -72,6 +72,7 @@ fun HomeScreenContent(
             is HomeUiState.Content -> ProductContainer(
                 products = uiState.products,
                 isLoadingNextPage = uiState.isLoadingNextPage,
+                nextPageError = uiState.nextPageError,
                 onProductClick = onProductClick,
                 onLoadNextPage = onLoadNextPage
             )
@@ -83,6 +84,7 @@ fun HomeScreenContent(
 private fun ProductContainer(
     products: List<ProductModel>,
     isLoadingNextPage: Boolean,
+    nextPageError: String?,
     onProductClick: (ProductModel) -> Unit,
     onLoadNextPage: () -> Unit
 ) {
@@ -95,7 +97,7 @@ private fun ProductContainer(
     }
 
     val pagerState = rememberPagerState {
-        products.size + if (isLoadingNextPage) 1 else 0
+        products.size + if (isLoadingNextPage || nextPageError != null) 1 else 0
     }
 
     LaunchedEffect(pagerState.currentPage, products.size) {
@@ -118,8 +120,13 @@ private fun ProductContainer(
                 modifier = Modifier.fillMaxSize(),
                 onOfferClick = { onProductClick(products[page]) }
             )
-        } else {
+        } else if (isLoadingNextPage) {
             LoadingState()
+        } else {
+            NextPageErrorState(
+                message = nextPageError.orEmpty(),
+                onRetry = onLoadNextPage
+            )
         }
     }
 }
@@ -175,6 +182,35 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            Button(
+                onClick = onRetry,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = TomapromoOrange,
+                    contentColor = Color.White
+                ),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp)
+            ) {
+                Text(text = "Tentar novamente", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextPageErrorState(message: String, onRetry: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = message,
+                color = TomapromoGray,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(20.dp))
             Button(
                 onClick = onRetry,
                 shape = RoundedCornerShape(50),

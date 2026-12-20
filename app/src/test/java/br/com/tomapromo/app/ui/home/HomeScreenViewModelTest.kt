@@ -4,6 +4,7 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import br.com.tomapromo.app.data.models.Offer
 import br.com.tomapromo.app.data.models.OffersPage
 import br.com.tomapromo.app.data.repositories.OffersRepository
+import br.com.tomapromo.app.data.sources.DataException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,19 +63,28 @@ class HomeScreenViewModelTest {
         assertEquals(listOf("shared"), loadingContent.products.map { it.title })
         assertEquals(true, loadingContent.isLoadingNextPage)
 
-        repository.pageTwo.complete(Result.failure(IllegalStateException("network error")))
+        repository.pageTwo[0].complete(Result.failure(DataException.Network(IllegalStateException("network error"))))
         runCurrent()
 
         val contentAfterFailure = viewModel.uiState.value as HomeUiState.Content
         assertEquals(listOf("shared"), contentAfterFailure.products.map { it.title })
         assertEquals(false, contentAfterFailure.isLoadingNextPage)
+        assertEquals("Sem conexão. Verifique sua internet e tente novamente.", contentAfterFailure.nextPageError)
 
-        assertEquals(listOf(1, 2), repository.requestedPages)
+        viewModel.loadNextPage()
+        runCurrent()
+        repository.pageTwo[1].complete(Result.success(repository.page(2, listOf(offer("second")))))
+        runCurrent()
+
+        assertEquals(listOf(1, 2, 2), repository.requestedPages)
+        val contentAfterRetry = viewModel.uiState.value as HomeUiState.Content
+        assertEquals(listOf("shared", "second"), contentAfterRetry.products.map { it.title })
+        assertEquals(null, contentAfterRetry.nextPageError)
     }
 
     private inner class ControlledOffersRepository : OffersRepository {
         val requestedPages = mutableListOf<Int>()
-        val pageTwo = CompletableDeferred<Result<OffersPage>>()
+        val pageTwo = mutableListOf<CompletableDeferred<Result<OffersPage>>>()
 
         override suspend fun getOffers(
             page: Int,
@@ -86,7 +96,7 @@ class HomeScreenViewModelTest {
             requestedPages += page
             return when (page) {
                 1 -> Result.success(page(page, listOf(offer("shared"), offer("shared"))))
-                2 -> pageTwo.await()
+                2 -> CompletableDeferred<Result<OffersPage>>().also { pageTwo += it }.await()
                 else -> error("Unexpected page $page")
             }
         }
