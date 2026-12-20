@@ -20,6 +20,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +49,8 @@ fun HomeScreen(vm: HomeScreenViewModel = koinViewModel()) {
     HomeScreenContent(
         uiState = uiState,
         onProductClick = { product -> context.openOffer(product.productURL) },
-        onRetry = vm::loadOffers
+        onRetry = vm::loadOffers,
+        onLoadNextPage = vm::loadNextPage
     )
 }
 
@@ -56,7 +58,8 @@ fun HomeScreen(vm: HomeScreenViewModel = koinViewModel()) {
 fun HomeScreenContent(
     uiState: HomeUiState,
     onProductClick: (ProductModel) -> Unit = {},
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    onLoadNextPage: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -68,7 +71,8 @@ fun HomeScreenContent(
             is HomeUiState.Error -> ErrorState(message = uiState.message, onRetry = onRetry)
             is HomeUiState.Content -> ProductContainer(
                 products = uiState.products,
-                onProductClick = onProductClick
+                onProductClick = onProductClick,
+                onLoadNextPage = onLoadNextPage
             )
         }
     }
@@ -77,7 +81,8 @@ fun HomeScreenContent(
 @Composable
 private fun ProductContainer(
     products: List<ProductModel>,
-    onProductClick: (ProductModel) -> Unit
+    onProductClick: (ProductModel) -> Unit,
+    onLoadNextPage: () -> Unit
 ) {
     if (products.isEmpty()) {
         MessageState(
@@ -88,6 +93,12 @@ private fun ProductContainer(
     }
 
     val pagerState = rememberPagerState { products.size }
+
+    LaunchedEffect(pagerState.currentPage, products.size) {
+        if (pagerState.currentPage >= products.lastIndex - 2) {
+            onLoadNextPage()
+        }
+    }
 
     VerticalPager(
         state = pagerState,
