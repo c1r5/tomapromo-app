@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.tomapromo.app.data.repositories.OffersRepository
 import br.com.tomapromo.app.data.sources.DataException
+import br.com.tomapromo.app.data.sources.OffersApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,9 @@ class HomeScreenViewModel(private val offersRepository: OffersRepository) : View
     val uiState = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private var nextPageJob: Job? = null
+    private var currentPage = 0
+    private var hasNextPage = true
 
     init {
         loadOffers()
@@ -23,14 +27,36 @@ class HomeScreenViewModel(private val offersRepository: OffersRepository) : View
     fun loadOffers() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
+            currentPage = 0
+            hasNextPage = true
+            nextPageJob?.cancel()
             _uiState.value = HomeUiState.Loading
 
-            offersRepository.getOffers()
+            offersRepository.getOffers(page = OffersApi.FIRST_PAGE)
                 .onSuccess { page ->
+                    currentPage = page.page
+                    hasNextPage = page.hasNextPage
                     _uiState.value = HomeUiState.Content(page.offers.toProductModels())
                 }
                 .onFailure { throwable ->
                     _uiState.value = HomeUiState.Error(throwable.toUserMessage())
+                }
+        }
+    }
+
+    fun loadNextPage() {
+        val content = _uiState.value as? HomeUiState.Content ?: return
+        if (!hasNextPage || nextPageJob?.isActive == true) return
+
+        nextPageJob = viewModelScope.launch {
+            val nextPage = currentPage + 1
+            offersRepository.getOffers(page = nextPage)
+                .onSuccess { page ->
+                    currentPage = page.page
+                    hasNextPage = page.hasNextPage
+                    _uiState.value = HomeUiState.Content(
+                        products = content.products + page.offers.toProductModels()
+                    )
                 }
         }
     }
