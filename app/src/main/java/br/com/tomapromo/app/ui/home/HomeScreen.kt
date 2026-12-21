@@ -3,11 +3,13 @@ package br.com.tomapromo.app.ui.home
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.PagerDefaults
@@ -18,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,8 +29,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,18 +40,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.tomapromo.app.R
 import br.com.tomapromo.app.ui.home.components.ProductCard
 import br.com.tomapromo.app.ui.home.models.ProductModel
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.collectLatest
 import br.com.tomapromo.app.ui.theme.TomapromoAppTheme
 import br.com.tomapromo.app.ui.theme.TomapromoBlack
 import br.com.tomapromo.app.ui.theme.TomapromoGray
 import br.com.tomapromo.app.ui.theme.TomapromoOrange
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun HomeScreen(vm: HomeScreenViewModel = koinViewModel()) {
+fun HomeScreen(
+    onSearchClick: () -> Unit = {},
+    vm: HomeScreenViewModel = koinViewModel()
+) {
     val uiState by vm.uiState.collectAsStateWithLifecycle()
     val currentPagerPage by vm.currentPagerPage.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -56,7 +66,8 @@ fun HomeScreen(vm: HomeScreenViewModel = koinViewModel()) {
         onRetry = vm::loadOffers,
         onLoadNextPage = vm::loadNextPage,
         initialPage = currentPagerPage,
-        onPageChanged = vm::setCurrentPagerPage
+        onPageChanged = vm::setCurrentPagerPage,
+        onSearchClick = onSearchClick
     )
 }
 
@@ -67,7 +78,8 @@ fun HomeScreenContent(
     onRetry: () -> Unit = {},
     onLoadNextPage: () -> Unit = {},
     initialPage: Int = 0,
-    onPageChanged: (Int) -> Unit = {}
+    onPageChanged: (Int) -> Unit = {},
+    onSearchClick: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -79,6 +91,8 @@ fun HomeScreenContent(
             is HomeUiState.Error -> ErrorState(message = uiState.message, onRetry = onRetry)
             is HomeUiState.Content -> ProductContainer(
                 products = uiState.products,
+                searchProducts = uiState.searchProducts,
+                selectionVersion = uiState.selectionVersion,
                 isLoadingNextPage = uiState.isLoadingNextPage,
                 nextPageError = uiState.nextPageError,
                 initialPage = initialPage,
@@ -87,12 +101,39 @@ fun HomeScreenContent(
                 onLoadNextPage = onLoadNextPage
             )
         }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        0f to TomapromoBlack.copy(alpha = 0.72f),
+                        0.4f to TomapromoBlack.copy(alpha = 0.34f),
+                        1f to Color.Transparent
+                    )
+                )
+        )
+
+        IconButton(
+            onClick = onSearchClick,
+            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_search),
+                contentDescription = "Buscar promoções",
+                tint = Color.White
+            )
+        }
     }
 }
 
 @Composable
 private fun ProductContainer(
     products: List<ProductModel>,
+    searchProducts: List<ProductModel>,
+    selectionVersion: Int,
     isLoadingNextPage: Boolean,
     nextPageError: String?,
     initialPage: Int,
@@ -100,7 +141,8 @@ private fun ProductContainer(
     onProductClick: (ProductModel) -> Unit,
     onLoadNextPage: () -> Unit
 ) {
-    if (products.isEmpty()) {
+    val displayProducts = (searchProducts + products).distinctBy(ProductModel::productURL)
+    if (displayProducts.isEmpty()) {
         MessageState(
             title = "Nenhuma promoção por aqui",
             description = "Assim que novas ofertas forem publicadas, elas aparecem nesta tela."
@@ -109,9 +151,9 @@ private fun ProductContainer(
     }
 
     val pagerState = rememberPagerState(
-        initialPage = initialPage.coerceIn(0, products.lastIndex)
+        initialPage = initialPage.coerceIn(0, displayProducts.lastIndex)
     ) {
-        products.size + if (isLoadingNextPage || nextPageError != null) 1 else 0
+        displayProducts.size + if (isLoadingNextPage || nextPageError != null) 1 else 0
     }
 
     LaunchedEffect(pagerState) {
@@ -120,8 +162,12 @@ private fun ProductContainer(
             .collectLatest(onPageChanged)
     }
 
-    LaunchedEffect(pagerState.currentPage, products.size) {
-        if (pagerState.currentPage >= products.lastIndex - 2) {
+    LaunchedEffect(selectionVersion) {
+        if (selectionVersion > 0) pagerState.scrollToPage(0)
+    }
+
+    LaunchedEffect(pagerState.currentPage, displayProducts.size) {
+        if (pagerState.currentPage >= displayProducts.lastIndex - 2) {
             onLoadNextPage()
         }
     }
@@ -134,11 +180,11 @@ private fun ProductContainer(
             pagerSnapDistance = PagerSnapDistance.atMost(1)
         )
     ) { page ->
-        if (page < products.size) {
+        if (page < displayProducts.size) {
             ProductCard(
-                productModel = products[page],
+                productModel = displayProducts[page],
                 modifier = Modifier.fillMaxSize(),
-                onOfferClick = { onProductClick(products[page]) }
+                onOfferClick = { onProductClick(displayProducts[page]) }
             )
         } else if (isLoadingNextPage) {
             LoadingState()
