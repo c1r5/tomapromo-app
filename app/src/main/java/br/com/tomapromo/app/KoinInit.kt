@@ -6,6 +6,8 @@ import br.com.tomapromo.app.data.repositories.OffersRepositoryImpl
 import br.com.tomapromo.app.data.sources.OffersApi
 import br.com.tomapromo.app.data.sources.OffersDataSource
 import br.com.tomapromo.app.ui.home.HomeScreenViewModel
+import br.com.tomapromo.app.ui.search.SearchScreenViewModel
+import br.com.tomapromo.app.ui.search.SearchSelectionStore
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -66,8 +68,10 @@ class KoinInit(private val ctx: Context) {
             single { OffersDataSource(api = get()) }
 
             single<OffersRepository> { OffersRepositoryImpl(dataSource = get()) }
+            single { SearchSelectionStore() }
 
             viewModelOf(::HomeScreenViewModel)
+            viewModelOf(::SearchScreenViewModel)
         }
     }
 

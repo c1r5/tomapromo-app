@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.PagerDefaults
@@ -18,13 +19,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.tomapromo.app.R
 import br.com.tomapromo.app.ui.home.components.ProductCard
 import br.com.tomapromo.app.ui.home.models.ProductModel
 import br.com.tomapromo.app.ui.theme.TomapromoAppTheme
@@ -41,14 +48,18 @@ import br.com.tomapromo.app.ui.theme.TomapromoOrange
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun HomeScreen(vm: HomeScreenViewModel = koinViewModel()) {
+fun HomeScreen(
+    onSearchClick: () -> Unit = {},
+    vm: HomeScreenViewModel = koinViewModel()
+) {
     val uiState by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     HomeScreenContent(
         uiState = uiState,
         onProductClick = { product -> context.openOffer(product.productURL) },
-        onRetry = vm::loadOffers
+        onRetry = vm::loadOffers,
+        onSearchClick = onSearchClick
     )
 }
 
@@ -56,7 +67,8 @@ fun HomeScreen(vm: HomeScreenViewModel = koinViewModel()) {
 fun HomeScreenContent(
     uiState: HomeUiState,
     onProductClick: (ProductModel) -> Unit = {},
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    onSearchClick: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -68,7 +80,33 @@ fun HomeScreenContent(
             is HomeUiState.Error -> ErrorState(message = uiState.message, onRetry = onRetry)
             is HomeUiState.Content -> ProductContainer(
                 products = uiState.products,
+                selectionVersion = uiState.selectionVersion,
                 onProductClick = onProductClick
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        0f to TomapromoBlack.copy(alpha = 0.72f),
+                        0.4f to TomapromoBlack.copy(alpha = 0.34f),
+                        1f to Color.Transparent
+                    )
+                )
+        )
+
+        IconButton(
+            onClick = onSearchClick,
+            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_search),
+                contentDescription = "Buscar promoções",
+                tint = Color.White
             )
         }
     }
@@ -77,6 +115,7 @@ fun HomeScreenContent(
 @Composable
 private fun ProductContainer(
     products: List<ProductModel>,
+    selectionVersion: Int,
     onProductClick: (ProductModel) -> Unit
 ) {
     if (products.isEmpty()) {
@@ -88,6 +127,10 @@ private fun ProductContainer(
     }
 
     val pagerState = rememberPagerState { products.size }
+
+    LaunchedEffect(selectionVersion) {
+        if (selectionVersion > 0) pagerState.scrollToPage(0)
+    }
 
     VerticalPager(
         state = pagerState,
