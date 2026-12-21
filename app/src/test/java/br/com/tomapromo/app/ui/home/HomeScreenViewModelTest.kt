@@ -6,6 +6,7 @@ import br.com.tomapromo.app.data.models.Offer
 import br.com.tomapromo.app.data.models.OffersPage
 import br.com.tomapromo.app.data.repositories.OffersRepository
 import br.com.tomapromo.app.data.sources.DataException
+import br.com.tomapromo.app.ui.search.SearchSelectionStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,7 +52,7 @@ class HomeScreenViewModelTest {
     @Test
     fun loadNextPage_appendsOffersToTheInitialPage() = runTest {
         val requestedPages = mutableListOf<Int>()
-        val viewModel = HomeScreenViewModel(FakeOffersRepository(requestedPages))
+        val viewModel = HomeScreenViewModel(FakeOffersRepository(requestedPages), SavedStateHandle(), SearchSelectionStore())
         runCurrent()
 
         viewModel.loadNextPage()
@@ -65,7 +66,7 @@ class HomeScreenViewModelTest {
     @Test
     fun loadNextPage_deduplicatesOffersAndIgnoresConcurrentRequests() = runTest {
         val repository = ControlledOffersRepository()
-        val viewModel = HomeScreenViewModel(repository)
+        val viewModel = HomeScreenViewModel(repository, SavedStateHandle(), SearchSelectionStore())
         runCurrent()
 
         viewModel.loadNextPage()
@@ -98,7 +99,7 @@ class HomeScreenViewModelTest {
     @Test
     fun loadNextPage_doesNotRequestBeyondLastPage() = runTest {
         val requestedPages = mutableListOf<Int>()
-        val viewModel = HomeScreenViewModel(LastPageOffersRepository(requestedPages))
+        val viewModel = HomeScreenViewModel(LastPageOffersRepository(requestedPages), SavedStateHandle(), SearchSelectionStore())
         runCurrent()
 
         viewModel.loadNextPage()
@@ -117,13 +118,14 @@ class HomeScreenViewModelTest {
         val requestedPages = mutableListOf<Int>()
         val repository = PagedOffersRepository(requestedPages)
         val savedStateHandle = SavedStateHandle()
-        val firstViewModel = HomeScreenViewModel(repository, savedStateHandle)
+        val firstViewModel = HomeScreenViewModel(repository, savedStateHandle, SearchSelectionStore())
         runCurrent()
         firstViewModel.setCurrentPagerPage(25)
 
         val restoredViewModel = HomeScreenViewModel(
             repository,
-            SavedStateHandle(mapOf("currentPagerPage" to savedStateHandle.get<Int>("currentPagerPage")))
+            SavedStateHandle(mapOf("currentPagerPage" to savedStateHandle.get<Int>("currentPagerPage"))),
+            SearchSelectionStore()
         )
         runCurrent()
 
@@ -133,7 +135,7 @@ class HomeScreenViewModelTest {
         assertEquals(25, restoredViewModel.currentPagerPage.value)
 
         val shortCatalogState = SavedStateHandle(mapOf("currentPagerPage" to 80))
-        val shortCatalogViewModel = HomeScreenViewModel(ShortCatalogRepository(), shortCatalogState)
+        val shortCatalogViewModel = HomeScreenViewModel(ShortCatalogRepository(), shortCatalogState, SearchSelectionStore())
         runCurrent()
         val shortCatalogContent = shortCatalogViewModel.uiState.value as HomeUiState.Content
         assertEquals(9, shortCatalogViewModel.currentPagerPage.value)

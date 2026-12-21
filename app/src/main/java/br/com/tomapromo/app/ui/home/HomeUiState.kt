@@ -8,6 +8,8 @@ sealed interface HomeUiState {
 
     data class Content(
         val products: List<ProductModel>,
+        val searchProducts: List<ProductModel> = emptyList(),
+        val selectionVersion: Int = 0,
         val isLoadingNextPage: Boolean = false,
         val nextPageError: String? = null
     ) : HomeUiState
